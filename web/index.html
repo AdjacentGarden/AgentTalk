@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>理想同学 · 情景 Agent v10 · v4.3-Semantic (:18428)</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.ico">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot" id="conn-dot"></span>
+      <span class="brand-name">理想同学</span>
+      <span id="hw-mini" class="mini-status">客厅 · 电量 82% · 正常</span>
+    </div>
+    <div class="top-actions">
+      <button id="btn-drawer" class="btn-subtle" type="button">硬件与调试</button>
+      <button id="btn-reset" class="btn-subtle" type="button" title="重置当前会话，保留长期记忆">重置会话</button>
+    </div>
+  </header>
+
+  <main id="layout" class="layout">
+    <!-- Primary Clean Conversation View -->
+    <section class="main-stage-wrap">
+      <div class="hero-card">
+        <!-- Generous 4:3 Uncropped Camera + Idle Visual Stage -->
+        <div class="media-stage" id="media-stage">
+          <video id="camera" autoplay muted playsinline></video>
+
+          <div class="idle-visual" id="idle-visual">
+            <canvas id="wave"></canvas>
+            <div class="idle-hint" id="idle-hint">点击下方开始视听对话</div>
+          </div>
+
+          <div class="stage-top-bar">
+            <span id="call-state" class="float-pill state-pill">准备就绪</span>
+            <span id="vis-badge" class="float-pill" hidden></span>
+            <span id="spk-badge" class="float-pill spk-pill" hidden></span>
+            <span id="route-badge" class="float-pill route-pill" hidden></span>
+            <span id="clock" class="float-pill clock-pill" hidden>00:00</span>
+          </div>
+
+          <div class="live-wave-bar" id="live-wave-bar" hidden>
+            <canvas id="wave-mini"></canvas>
+          </div>
+        </div>
+
+        <!-- Clean Subtitles & Active Task Status -->
+        <div class="dialogue-box">
+          <div id="heard" class="heard"></div>
+          <div id="caption" class="caption">你好，我是理想同学。你可以直接和我聊天、让我看画面，或者控制灯光与室内移动。</div>
+          <div id="active-strip" class="active-strip"></div>
+          <div id="dag-rejected" class="reject-banner" hidden></div>
+          <div id="error" class="error-banner" hidden></div>
+        </div>
+
+        <!-- Simple Controls -->
+        <div class="controls-bar">
+          <button id="call" class="btn-primary" type="button">开始对话</button>
+          <label class="toggle-pill" title="通话前选择是否开启摄像头（通话中锁定）">
+            <input id="video" type="checkbox" checked>
+            <span>摄像头</span>
+          </label>
+          <span id="mic-meter" class="mic-pill" hidden></span>
+        </div>
+
+        <!-- Quiet Text Input -->
+        <div class="input-bar">
+          <input id="txt-cmd" type="text" placeholder="也可以输入文字发送指令，例如：打开卧室灯光、你还有多少电、去书房…" />
+          <button id="btn-send-txt" class="btn-send" type="button">发送</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collapsible Side Panel (Hidden by default for clean minimal UX) -->
+    <aside id="debug-drawer" class="drawer" hidden>
+      <div class="drawer-head">
+        <span>硬件模拟与调试</span>
+        <button id="btn-close-drawer" class="icon-close" type="button" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- Optional Admin Privilege Token (for fault injection & biometric management) -->
+        <div class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title">管理权限口令（仅故障注入/人脸管理需要）</span>
+          </div>
+          <div class="reg-row">
+            <input id="admin-token-input" type="password" placeholder="可选：输入 X-Admin-Token" autocomplete="off" />
+            <button id="btn-save-admin-token" class="btn-reg" type="button">保存</button>
+          </div>
+        </div>
+
+        <!-- Face Identity & Speaker Registration -->
+        <div class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title">说话人识别与人脸注册</span>
+            <span id="person-count" class="badge">0 人已注册</span>
+          </div>
+          <div class="reg-row">
+            <input id="reg-name" type="text" placeholder="输入姓名 (如: 小明)" maxlength="12" />
+            <select id="reg-side" title="选择画面位置">
+              <option value="">自动/主脸</option>
+              <option value="左">画面左侧</option>
+              <option value="中">画面中间</option>
+              <option value="右">画面右侧</option>
+            </select>
+            <button id="btn-reg-face" class="btn-reg" type="button">拍照注册</button>
+          </div>
+          <div id="reg-msg" class="reg-msg"></div>
+          <div id="person-list" class="person-list">
+            <div class="empty">暂无已注册人脸（可拍照注册或语音说“记住我叫XX”）</div>
+          </div>
+        </div>
+
+        <!-- Devices -->
+        <div class="panel-sec">
+          <div class="sec-title">音视频设备</div>
+          <div class="dev-fields">
+            <label>麦克风 <select id="mic"></select></label>
+            <label>摄像头 <select id="cam"></select></label>
+          </div>
+        </div>
+
+        <!-- Hardware Summary -->
+        <div class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title">机器人硬件状态</span>
+            <span id="hw-overall" class="badge badge-ok">健康就绪</span>
+          </div>
+          <div class="hw-list">
+            <div class="hw-row"><span>电源</span><strong id="hw-bat">82% · 24.8V</strong></div>
+            <div class="hw-row"><span>底盘</span><strong id="hw-mob">NAVIGATION · IDLE</strong></div>
+            <div class="hw-row"><span>位置</span><strong id="hw-pos">客厅 (0.0, 0.0)</strong></div>
+            <div class="hw-row"><span>底轮锁</span><strong id="hw-lock">未锁定</strong></div>
+            <div class="hw-row"><span>执行器</span><strong id="hw-act">头 0° · 投影 off</strong></div>
+            <div class="hw-row"><span>传感/算力</span><strong id="hw-temp">NPU 51.2℃ · 18.6GB</strong></div>
+          </div>
+          <div class="iot-row" id="iot-row"></div>
+        </div>
+
+        <!-- Fault Injection -->
+        <div class="panel-sec">
+          <div class="sec-title">故障注入测试</div>
+          <div class="fault-btns">
+            <button class="fbtn fbtn-warn" data-fault="low_battery">低电 12%</button>
+            <button class="fbtn fbtn-danger" data-fault="wheel_lock">锁定底轮</button>
+            <button class="fbtn fbtn-danger" data-fault="safe_stop">碰撞急停</button>
+            <button class="fbtn fbtn-danger" data-fault="npu_overheat">NPU 过热</button>
+            <button class="fbtn fbtn-warn" data-fault="front_cam_offline">前摄离线</button>
+            <button class="fbtn fbtn-ok" data-fault="restore_all">全部恢复</button>
+          </div>
+        </div>
+
+        <!-- Active DAG -->
+        <div class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title">当前技能任务</span>
+            <span id="dag-epoch" class="badge">IDLE</span>
+          </div>
+          <div id="dag-nodes" class="dag-nodes">
+            <div class="empty">暂无运行中任务</div>
+          </div>
+        </div>
+
+        <!-- v9 Async Memory & Autonomous Proactivity -->
+        <div class="panel-sec">
+          <div class="sec-head">
+            <span class="sec-title">v9 异步记忆与主动交互</span>
+            <span id="v9-daemon-badge" class="badge">加载中…</span>
+          </div>
+          <div class="reg-row" style="margin-bottom:6px">
+            <input id="proactive-input" type="text" placeholder="模拟环境/事件脉冲（如：宠物跳上厨房灶台）" />
+            <button id="btn-proactive-pulse" class="btn-reg" type="button">触发脉冲</button>
+          </div>
+          <div id="proactive-msg" class="reg-msg"></div>
+          <pre id="v9-working-card" style="margin:6px 0 0;padding:8px;border-radius:8px;background:rgba(15,23,42,.05);font-size:11px;line-height:1.45;white-space:pre-wrap;max-height:140px;overflow:auto">（暂无长期记忆）</pre>
+        </div>
+
+        <!-- Compact Gate Log -->
+        <div class="panel-sec">
+          <div class="sec-title">5 态门控日志 (C/K/B/W/R)</div>
+          <div id="debug-log" class="log-list">
+            <div class="empty">暂无记录</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="auth-modal" hidden style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:16px">
+    <div style="width:100%;max-width:380px;background:#fff;border-radius:14px;padding:20px;box-shadow:0 20px 50px rgba(15,23,42,.25);color:#0f172a">
+      <h3 style="margin:0 0 8px;font-size:16px">访问认证</h3>
+      <p style="margin:0 0 12px;font-size:12px;color:#475569">请输入 API Token 或 Admin Token 以建立受保护的控制会话。</p>
+      <input id="auth-token-input" type="password" placeholder="粘贴访问令牌..." style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;margin-bottom:8px" />
+      <div id="auth-error" style="min-height:16px;font-size:12px;color:#dc2626;margin-bottom:10px"></div>
+      <button id="auth-login-btn" type="button" style="width:100%;padding:9px 12px;border:none;border-radius:8px;background:#0f766e;color:#fff;font-size:13px;font-weight:600;cursor:pointer">登录</button>
+    </div>
+  </div>
+  <script type="module" src="/assets/app.js"></script>
+</body>
+</html>
